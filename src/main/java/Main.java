@@ -1,22 +1,11 @@
-import java.util.Scanner;
-
+import java.util.*;
 public class Main {
     public static void main(String[] args) throws Exception {
-        // TODO: Uncomment the code below to pass the first stage
-         System.out.print("$ ");
-
-         Scanner sc = new Scanner(System.in);
-         String inp = sc.nextLine();
-         
-         System.out.println(inp+": command not found");
-
-         while (true) {
+        Scanner scanner = new Scanner(System.in);
+        while (true) {
             System.out.print("$ ");
-
-         Scanner sc = new Scanner(System.in);
-         String inp = sc.nextLine();
-         
-         System.out.println(inp+": command not found");
-         }
+            String input = scanner.nextLine();
+            System.out.println(input + ": command not found");
+        }
     }
 }
