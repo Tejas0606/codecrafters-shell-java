@@ -185,9 +185,7 @@ public class Main {
             else {
                 File executable = getExecutable(command);
                 if (executable != null) {
-                    List<String> fullArgs = new ArrayList<>(cmdArgs);
-                    fullArgs.set(0, executable.getAbsolutePath());
-                    Process process = new ProcessBuilder(fullArgs)
+                    Process process = new ProcessBuilder(cmdArgs)
                             .directory(new File(cwd))
                             .start();
 
