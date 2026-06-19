@@ -118,6 +118,7 @@ public class Main {
             String command = cmdArgs.get(0);
 
             String outputFile = null;
+            String errorFile = null;
             for (int i = 0; i < cmdArgs.size(); i++) {
                 String arg = cmdArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
@@ -125,8 +126,30 @@ public class Main {
                         outputFile = cmdArgs.get(i + 1);
                         cmdArgs.remove(i + 1);
                         cmdArgs.remove(i);
-                        break;
+                        i = -1;
                     }
+                } else if (arg.equals("2>")) {
+                    if (i + 1 < cmdArgs.size()) {
+                        errorFile = cmdArgs.get(i + 1);
+                        cmdArgs.remove(i + 1);
+                        cmdArgs.remove(i);
+                        i = -1;
+                    }
+                }
+            }
+
+            if (outputFile != null) {
+                try {
+                    new File(outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                    new java.io.FileOutputStream(outputFile).close();
+                } catch (Exception e) {
+                }
+            }
+            if (errorFile != null) {
+                try {
+                    new File(errorFile).getAbsoluteFile().getParentFile().mkdirs();
+                    new java.io.FileOutputStream(errorFile).close();
+                } catch (Exception e) {
                 }
             }
 
@@ -231,7 +254,11 @@ public class Main {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
 
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (errorFile != null) {
+                        pb.redirectError(new File(errorFile));
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
 
                     Process process = pb.start();
                     process.waitFor();
