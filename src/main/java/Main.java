@@ -117,12 +117,32 @@ public class Main {
 
             String command = cmdArgs.get(0);
 
+            String outputFile = null;
+            for (int i = 0; i < cmdArgs.size(); i++) {
+                String arg = cmdArgs.get(i);
+                if (arg.equals(">") || arg.equals("1>")) {
+                    if (i + 1 < cmdArgs.size()) {
+                        outputFile = cmdArgs.get(i + 1);
+                        cmdArgs.remove(i + 1);
+                        cmdArgs.remove(i);
+                        break;
+                    }
+                }
+            }
+
             if (command.equals("exit")) {
                 break;
             }
 
             else if (command.equals("pwd")) {
-                System.out.println(cwd);
+                if (outputFile != null) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                        pw.println(cwd);
+                    } catch (Exception e) {
+                    }
+                } else {
+                    System.out.println(cwd);
+                }
             }
 
             else if (command.equals("cd")) {
@@ -155,7 +175,14 @@ public class Main {
                         sb.append(" ");
                     }
                 }
-                System.out.println(sb.toString());
+                if (outputFile != null) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                        pw.println(sb.toString());
+                    } catch (Exception e) {
+                    }
+                } else {
+                    System.out.println(sb.toString());
+                }
             }
 
             else if (command.equals("type")) {
@@ -163,6 +190,7 @@ public class Main {
                     continue;
                 }
                 String rem = cmdArgs.get(1);
+                String message;
 
                 if (rem.equals("exit")
                         || rem.equals("echo")
@@ -170,26 +198,42 @@ public class Main {
                         || rem.equals("pwd")
                         || rem.equals("cd")) {
 
-                    System.out.println(rem + " is a shell builtin");
+                    message = rem + " is a shell builtin";
                 } else {
                     File executable = getExecutable(rem);
 
                     if (executable != null) {
-                        System.out.println(rem + " is " + executable.getAbsolutePath());
+                        message = rem + " is " + executable.getAbsolutePath();
                     } else {
-                        System.out.println(rem + ": not found");
+                        message = rem + ": not found";
                     }
+                }
+
+                if (outputFile != null) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                        pw.println(message);
+                    } catch (Exception e) {
+                    }
+                } else {
+                    System.out.println(message);
                 }
             }
 
             else {
                 File executable = getExecutable(command);
                 if (executable != null) {
-                    Process process = new ProcessBuilder(cmdArgs)
-                            .directory(new File(cwd))
-                            .start();
+                    ProcessBuilder pb = new ProcessBuilder(cmdArgs)
+                            .directory(new File(cwd));
 
-                    process.getInputStream().transferTo(System.out);
+                    if (outputFile != null) {
+                        pb.redirectOutput(new File(outputFile));
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                    Process process = pb.start();
                     process.waitFor();
                 } else {
                     System.out.println(command + ": command not found");
