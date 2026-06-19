@@ -38,6 +38,11 @@ public class Main {
                 } else if (c == '\"') {
                     inDoubleQuote = true;
                     inArg = true;
+                } else if (c == '\\') {
+                    if (i + 1 < input.length()) {
+                        currentArg.append(input.charAt(++i));
+                        inArg = true;
+                    }
                 } else if (Character.isWhitespace(c)) {
                     if (inArg) {
                         args.add(currentArg.toString());
