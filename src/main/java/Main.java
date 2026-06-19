@@ -2,6 +2,27 @@ import java.io.File;
 import java.util.Scanner;
 
 public class Main {
+
+    private static File getExecutable(String command) {
+        String path = System.getenv("PATH");
+
+        if (path == null) {
+            return null;
+        }
+
+        String[] pathDirs = path.split(File.pathSeparator);
+
+        for (String dir : pathDirs) {
+            File file = new File(dir, command);
+
+            if (file.exists() && file.canExecute()) {
+                return file;
+            }
+        }
+
+        return null;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
@@ -21,38 +42,35 @@ public class Main {
             else if (input.startsWith("type ")) {
                 String rem = input.substring(5);
 
-                if (rem.equals("exit") ||
-                    rem.equals("echo") ||
-                    rem.equals("type")) {
+                if (rem.equals("exit")
+                        || rem.equals("echo")
+                        || rem.equals("type")) {
 
                     System.out.println(rem + " is a shell builtin");
                 } else {
+                    File executable = getExecutable(rem);
 
-                    String path = System.getenv("PATH");
-                    String[] pathDirs = path.split(File.pathSeparator);
-
-                    boolean found = false;
-
-                    for (String dir : pathDirs) {
-                        File file = new File(dir, rem);
-
-                        if (file.exists() && file.canExecute()) {
-                            System.out.println(
-                                rem + " is " + file.getAbsolutePath()
-                            );
-                            found = true;
-                            break;
-                        }
-                    }
-
-                    if (!found) {
+                    if (executable != null) {
+                        System.out.println(
+                                rem + " is " + executable.getAbsolutePath());
+                    } else {
                         System.out.println(rem + ": not found");
                     }
                 }
             }
 
             else {
-                System.out.println(input + ": command not found");
+                String cmd = input.split(" ")[0];
+
+                if (getExecutable(cmd) != null) {
+                    Process process =
+                            Runtime.getRuntime().exec(input.split(" "));
+
+                    process.getInputStream().transferTo(System.out);
+                    process.waitFor();
+                } else {
+                    System.out.println(cmd + ": command not found");
+                }
             }
         }
 
