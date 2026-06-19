@@ -118,12 +118,22 @@ public class Main {
             String command = cmdArgs.get(0);
 
             String outputFile = null;
+            boolean appendOutput = false;
             String errorFile = null;
             for (int i = 0; i < cmdArgs.size(); i++) {
                 String arg = cmdArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
                     if (i + 1 < cmdArgs.size()) {
                         outputFile = cmdArgs.get(i + 1);
+                        appendOutput = false;
+                        cmdArgs.remove(i + 1);
+                        cmdArgs.remove(i);
+                        i = -1;
+                    }
+                } else if (arg.equals(">>") || arg.equals("1>>")) {
+                    if (i + 1 < cmdArgs.size()) {
+                        outputFile = cmdArgs.get(i + 1);
+                        appendOutput = true;
                         cmdArgs.remove(i + 1);
                         cmdArgs.remove(i);
                         i = -1;
@@ -141,7 +151,11 @@ public class Main {
             if (outputFile != null) {
                 try {
                     new File(outputFile).getAbsoluteFile().getParentFile().mkdirs();
-                    new java.io.FileOutputStream(outputFile).close();
+                    if (!appendOutput) {
+                        new java.io.FileOutputStream(outputFile).close();
+                    } else {
+                        new java.io.FileOutputStream(outputFile, true).close();
+                    }
                 } catch (Exception e) {
                 }
             }
@@ -159,7 +173,8 @@ public class Main {
 
             else if (command.equals("pwd")) {
                 if (outputFile != null) {
-                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(
+                            new java.io.FileWriter(outputFile, appendOutput))) {
                         pw.println(cwd);
                     } catch (Exception e) {
                     }
@@ -199,7 +214,8 @@ public class Main {
                     }
                 }
                 if (outputFile != null) {
-                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(
+                            new java.io.FileWriter(outputFile, appendOutput))) {
                         pw.println(sb.toString());
                     } catch (Exception e) {
                     }
@@ -233,7 +249,8 @@ public class Main {
                 }
 
                 if (outputFile != null) {
-                    try (java.io.PrintWriter pw = new java.io.PrintWriter(outputFile)) {
+                    try (java.io.PrintWriter pw = new java.io.PrintWriter(
+                            new java.io.FileWriter(outputFile, appendOutput))) {
                         pw.println(message);
                     } catch (Exception e) {
                     }
@@ -249,7 +266,11 @@ public class Main {
                             .directory(new File(cwd));
 
                     if (outputFile != null) {
-                        pb.redirectOutput(new File(outputFile));
+                        if (appendOutput) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputFile)));
+                        } else {
+                            pb.redirectOutput(new File(outputFile));
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
