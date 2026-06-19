@@ -1,9 +1,52 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
 
     private static String cwd = System.getProperty("user.dir");
+
+    private static List<String> parseArguments(String input) {
+        List<String> args = new ArrayList<>();
+        StringBuilder currentArg = new StringBuilder();
+        boolean inSingleQuote = false;
+        boolean inArg = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (inSingleQuote) {
+                if (c == '\'') {
+                    inSingleQuote = false;
+                    inArg = true;
+                } else {
+                    currentArg.append(c);
+                    inArg = true;
+                }
+            } else {
+                if (c == '\'') {
+                    inSingleQuote = true;
+                    inArg = true;
+                } else if (Character.isWhitespace(c)) {
+                    if (inArg) {
+                        args.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        inArg = false;
+                    }
+                } else {
+                    currentArg.append(c);
+                    inArg = true;
+                }
+            }
+        }
+
+        if (inArg) {
+            args.add(currentArg.toString());
+        }
+
+        return args;
+    }
 
     private static File getExecutable(String command) {
         String path = System.getenv("PATH");
@@ -32,17 +75,27 @@ public class Main {
             System.out.print("$ ");
 
             String input = scanner.nextLine();
+            List<String> cmdArgs = parseArguments(input);
 
-            if (input.equals("exit")) {
+            if (cmdArgs.isEmpty()) {
+                continue;
+            }
+
+            String command = cmdArgs.get(0);
+
+            if (command.equals("exit")) {
                 break;
             }
 
-            else if (input.equals("pwd")) {
+            else if (command.equals("pwd")) {
                 System.out.println(cwd);
             }
 
-            else if (input.startsWith("cd ")) {
-                String path = input.substring(3);
+            else if (command.equals("cd")) {
+                if (cmdArgs.size() < 2) {
+                    continue;
+                }
+                String path = cmdArgs.get(1);
 
                 if (path.equals("~")) {
                     cwd = System.getenv("HOME");
@@ -60,12 +113,22 @@ public class Main {
                 }
             }
 
-            else if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
+            else if (command.equals("echo")) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i < cmdArgs.size(); i++) {
+                    sb.append(cmdArgs.get(i));
+                    if (i < cmdArgs.size() - 1) {
+                        sb.append(" ");
+                    }
+                }
+                System.out.println(sb.toString());
             }
 
-            else if (input.startsWith("type ")) {
-                String rem = input.substring(5);
+            else if (command.equals("type")) {
+                if (cmdArgs.size() < 2) {
+                    continue;
+                }
+                String rem = cmdArgs.get(1);
 
                 if (rem.equals("exit")
                         || rem.equals("echo")
@@ -86,17 +149,15 @@ public class Main {
             }
 
             else {
-                String cmd = input.split(" ")[0];
-
-                if (getExecutable(cmd) != null) {
-                    Process process = new ProcessBuilder(input.split(" "))
+                if (getExecutable(command) != null) {
+                    Process process = new ProcessBuilder(cmdArgs)
                             .directory(new File(cwd))
                             .start();
 
                     process.getInputStream().transferTo(System.out);
                     process.waitFor();
                 } else {
-                    System.out.println(cmd + ": command not found");
+                    System.out.println(command + ": command not found");
                 }
             }
         }
