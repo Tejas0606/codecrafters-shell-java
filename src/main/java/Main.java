@@ -9,5 +9,14 @@ public class Main {
          String inp = sc.nextLine();
          
          System.out.println(inp+": command not found");
+
+         while (true) {
+            System.out.print("$ ");
+
+         Scanner sc = new Scanner(System.in);
+         String inp = sc.nextLine();
+         
+         System.out.println(inp+": command not found");
+         }
     }
 }
