@@ -76,6 +76,13 @@ public class Main {
     }
 
     private static File getExecutable(String command) {
+        File commandFile = new File(command);
+        if (commandFile.isAbsolute() || command.contains("/") || command.contains(File.separator)) {
+            if (commandFile.exists() && commandFile.canExecute()) {
+                return commandFile;
+            }
+        }
+
         String path = System.getenv("PATH");
 
         if (path == null) {
@@ -176,8 +183,11 @@ public class Main {
             }
 
             else {
-                if (getExecutable(command) != null) {
-                    Process process = new ProcessBuilder(cmdArgs)
+                File executable = getExecutable(command);
+                if (executable != null) {
+                    List<String> fullArgs = new ArrayList<>(cmdArgs);
+                    fullArgs.set(0, executable.getAbsolutePath());
+                    Process process = new ProcessBuilder(fullArgs)
                             .directory(new File(cwd))
                             .start();
 
