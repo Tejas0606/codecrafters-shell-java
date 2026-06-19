@@ -120,6 +120,7 @@ public class Main {
             String outputFile = null;
             boolean appendOutput = false;
             String errorFile = null;
+            boolean appendError = false;
             for (int i = 0; i < cmdArgs.size(); i++) {
                 String arg = cmdArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
@@ -141,6 +142,15 @@ public class Main {
                 } else if (arg.equals("2>")) {
                     if (i + 1 < cmdArgs.size()) {
                         errorFile = cmdArgs.get(i + 1);
+                        appendError = false;
+                        cmdArgs.remove(i + 1);
+                        cmdArgs.remove(i);
+                        i = -1;
+                    }
+                } else if (arg.equals("2>>")) {
+                    if (i + 1 < cmdArgs.size()) {
+                        errorFile = cmdArgs.get(i + 1);
+                        appendError = true;
                         cmdArgs.remove(i + 1);
                         cmdArgs.remove(i);
                         i = -1;
@@ -162,7 +172,11 @@ public class Main {
             if (errorFile != null) {
                 try {
                     new File(errorFile).getAbsoluteFile().getParentFile().mkdirs();
-                    new java.io.FileOutputStream(errorFile).close();
+                    if (!appendError) {
+                        new java.io.FileOutputStream(errorFile).close();
+                    } else {
+                        new java.io.FileOutputStream(errorFile, true).close();
+                    }
                 } catch (Exception e) {
                 }
             }
@@ -276,7 +290,11 @@ public class Main {
                     }
 
                     if (errorFile != null) {
-                        pb.redirectError(new File(errorFile));
+                        if (appendError) {
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorFile)));
+                        } else {
+                            pb.redirectError(new File(errorFile));
+                        }
                     } else {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
