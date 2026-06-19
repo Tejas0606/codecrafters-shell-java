@@ -3,6 +3,8 @@ import java.util.Scanner;
 
 public class Main {
 
+    private static String cwd = System.getProperty("user.dir");
+
     private static File getExecutable(String command) {
         String path = System.getenv("PATH");
 
@@ -36,7 +38,19 @@ public class Main {
             }
 
             else if (input.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(cwd);
+            }
+
+            else if (input.startsWith("cd ")) {
+                String path = input.substring(3);
+
+                File dir = new File(path);
+
+                if (dir.isDirectory() && dir.isAbsolute()) {
+                    cwd = dir.getAbsolutePath();
+                } else {
+                    System.out.println("cd: " + path + ": No such file or directory");
+                }
             }
 
             else if (input.startsWith("echo ")) {
@@ -49,7 +63,8 @@ public class Main {
                 if (rem.equals("exit")
                         || rem.equals("echo")
                         || rem.equals("type")
-                        || rem.equals("pwd")) {
+                        || rem.equals("pwd")
+                        || rem.equals("cd")) {
 
                     System.out.println(rem + " is a shell builtin");
                 } else {
@@ -67,7 +82,10 @@ public class Main {
                 String cmd = input.split(" ")[0];
 
                 if (getExecutable(cmd) != null) {
-                    Process process = Runtime.getRuntime().exec(input.split(" "));
+                    Process process = new ProcessBuilder(input.split(" "))
+                            .directory(new File(cwd))
+                            .start();
+
                     process.getInputStream().transferTo(System.out);
                     process.waitFor();
                 } else {
