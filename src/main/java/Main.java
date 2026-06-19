@@ -27,6 +27,18 @@ public class Main {
             } else if (inDoubleQuote) {
                 if (c == '\"') {
                     inDoubleQuote = false;
+                } else if (c == '\\') {
+                    if (i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '\"' || next == '\\' || next == '$' || next == '`') {
+                            currentArg.append(next);
+                            i++;
+                        } else {
+                            currentArg.append(c);
+                        }
+                    } else {
+                        currentArg.append(c);
+                    }
                 } else {
                     currentArg.append(c);
                 }
