@@ -45,9 +45,12 @@ public class Main {
                 String path = input.substring(3);
 
                 File dir = new File(path);
+                if (!dir.isAbsolute()) {
+                    dir = new File(cwd, path);
+                }
 
-                if (dir.isDirectory() && dir.isAbsolute()) {
-                    cwd = dir.getAbsolutePath();
+                if (dir.exists() && dir.isDirectory()) {
+                    cwd = dir.getCanonicalPath();
                 } else {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
