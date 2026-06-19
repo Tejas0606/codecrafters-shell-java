@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.*;
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -18,9 +19,16 @@ public class Main {
             } else {
                 System.out.println(input + ": command not found");
             }
+         }
 
+         for (int i = 0; i < pathDirs.length; i++) {
+            File file = new File(pathDirs[i], command);
+            if (file.exists() && file.canExecute()) {
+                return command + " is " + file.getAbsolutePath();
+            }
+        }
 
-       }
+        return command + ": not found";
     }
 }
 
