@@ -24,6 +24,44 @@ public class Main {
 
     private static List<Job> jobsList = new ArrayList<>();
 
+    private static void reapJobs(java.io.PrintWriter outWriter, boolean printRunning) {
+        int numJobs = jobsList.size();
+        List<Job> toRemove = new ArrayList<>();
+        for (int i = 0; i < numJobs; i++) {
+            Job job = jobsList.get(i);
+            char marker = ' ';
+            if (i == numJobs - 1) {
+                marker = '+';
+            } else if (i == numJobs - 2) {
+                marker = '-';
+            }
+
+            if (!job.process.isAlive()) {
+                String cmdDisplay = job.command.trim();
+                if (cmdDisplay.endsWith("&")) {
+                    cmdDisplay = cmdDisplay.substring(0, cmdDisplay.length() - 1).trim();
+                }
+                String statusFormatted = String.format("%-24s", "Done");
+                String line = "[" + job.id + "]" + marker + "  " + statusFormatted + cmdDisplay;
+                if (outWriter != null) {
+                    outWriter.println(line);
+                } else {
+                    System.out.println(line);
+                }
+                toRemove.add(job);
+            } else if (printRunning) {
+                String statusFormatted = String.format("%-24s", job.status);
+                String line = "[" + job.id + "]" + marker + "  " + statusFormatted + job.command;
+                if (outWriter != null) {
+                    outWriter.println(line);
+                } else {
+                    System.out.println(line);
+                }
+            }
+        }
+        jobsList.removeAll(toRemove);
+    }
+
     private static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
@@ -123,6 +161,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
+            reapJobs(null, false);
             System.out.print("$ ");
 
             String input = scanner.nextLine();
@@ -225,31 +264,19 @@ public class Main {
             }
 
             else if (command.equals("jobs")) {
-                int numJobs = jobsList.size();
-                List<Job> toRemove = new ArrayList<>();
-                for (int i = 0; i < numJobs; i++) {
-                    Job job = jobsList.get(i);
-                    char marker = ' ';
-                    if (i == numJobs - 1) {
-                        marker = '+';
-                    } else if (i == numJobs - 2) {
-                        marker = '-';
-                    }
-
-                    if (!job.process.isAlive()) {
-                        String cmdDisplay = job.command.trim();
-                        if (cmdDisplay.endsWith("&")) {
-                            cmdDisplay = cmdDisplay.substring(0, cmdDisplay.length() - 1).trim();
-                        }
-                        String statusFormatted = String.format("%-24s", "Done");
-                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + cmdDisplay);
-                        toRemove.add(job);
-                    } else {
-                        String statusFormatted = String.format("%-24s", job.status);
-                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
+                java.io.PrintWriter outWriter = null;
+                if (outputFile != null) {
+                    try {
+                        outWriter = new java.io.PrintWriter(new java.io.FileWriter(outputFile, appendOutput));
+                    } catch (Exception e) {
                     }
                 }
-                jobsList.removeAll(toRemove);
+
+                reapJobs(outWriter, true);
+
+                if (outWriter != null) {
+                    outWriter.close();
+                }
             }
 
             else if (command.equals("cd")) {
