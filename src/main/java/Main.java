@@ -129,6 +129,82 @@ public class Main {
         return args;
     }
 
+    static class Redirection {
+        String outputFile = null;
+        boolean appendOutput = false;
+        String errorFile = null;
+        boolean appendError = false;
+    }
+
+    private static Redirection extractRedirections(List<String> cmdArgs) {
+        Redirection red = new Redirection();
+        for (int i = 0; i < cmdArgs.size(); i++) {
+            String arg = cmdArgs.get(i);
+            if (arg.equals(">") || arg.equals("1>")) {
+                if (i + 1 < cmdArgs.size()) {
+                    red.outputFile = cmdArgs.get(i + 1);
+                    red.appendOutput = false;
+                    cmdArgs.remove(i + 1);
+                    cmdArgs.remove(i);
+                    i = -1;
+                }
+            } else if (arg.equals(">>") || arg.equals("1>>")) {
+                if (i + 1 < cmdArgs.size()) {
+                    red.outputFile = cmdArgs.get(i + 1);
+                    red.appendOutput = true;
+                    cmdArgs.remove(i + 1);
+                    cmdArgs.remove(i);
+                    i = -1;
+                }
+            } else if (arg.equals("2>")) {
+                if (i + 1 < cmdArgs.size()) {
+                    red.errorFile = cmdArgs.get(i + 1);
+                    red.appendError = false;
+                    cmdArgs.remove(i + 1);
+                    cmdArgs.remove(i);
+                    i = -1;
+                }
+            } else if (arg.equals("2>>")) {
+                if (i + 1 < cmdArgs.size()) {
+                    red.errorFile = cmdArgs.get(i + 1);
+                    red.appendError = true;
+                    cmdArgs.remove(i + 1);
+                    cmdArgs.remove(i);
+                    i = -1;
+                }
+            }
+        }
+        return red;
+    }
+
+    private static void setupRedirections(ProcessBuilder pb, Redirection red) {
+        if (red.outputFile != null) {
+            try {
+                new File(red.outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                if (red.appendOutput) {
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(red.outputFile)));
+                } else {
+                    pb.redirectOutput(new File(red.outputFile));
+                }
+            } catch (Exception e) {}
+        } else {
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        }
+
+        if (red.errorFile != null) {
+            try {
+                new File(red.errorFile).getAbsoluteFile().getParentFile().mkdirs();
+                if (red.appendError) {
+                    pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(red.errorFile)));
+                } else {
+                    pb.redirectError(new File(red.errorFile));
+                }
+            } catch (Exception e) {}
+        } else {
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        }
+    }
+
     private static File getExecutable(String command) {
         File commandFile = new File(command);
         if (commandFile.isAbsolute() || command.contains("/") || command.contains(File.separator)) {
@@ -182,69 +258,114 @@ public class Main {
 
             String command = cmdArgs.get(0);
 
-            String outputFile = null;
-            boolean appendOutput = false;
-            String errorFile = null;
-            boolean appendError = false;
+            int pipeIdx = -1;
             for (int i = 0; i < cmdArgs.size(); i++) {
-                String arg = cmdArgs.get(i);
-                if (arg.equals(">") || arg.equals("1>")) {
-                    if (i + 1 < cmdArgs.size()) {
-                        outputFile = cmdArgs.get(i + 1);
-                        appendOutput = false;
-                        cmdArgs.remove(i + 1);
-                        cmdArgs.remove(i);
-                        i = -1;
-                    }
-                } else if (arg.equals(">>") || arg.equals("1>>")) {
-                    if (i + 1 < cmdArgs.size()) {
-                        outputFile = cmdArgs.get(i + 1);
-                        appendOutput = true;
-                        cmdArgs.remove(i + 1);
-                        cmdArgs.remove(i);
-                        i = -1;
-                    }
-                } else if (arg.equals("2>")) {
-                    if (i + 1 < cmdArgs.size()) {
-                        errorFile = cmdArgs.get(i + 1);
-                        appendError = false;
-                        cmdArgs.remove(i + 1);
-                        cmdArgs.remove(i);
-                        i = -1;
-                    }
-                } else if (arg.equals("2>>")) {
-                    if (i + 1 < cmdArgs.size()) {
-                        errorFile = cmdArgs.get(i + 1);
-                        appendError = true;
-                        cmdArgs.remove(i + 1);
-                        cmdArgs.remove(i);
-                        i = -1;
-                    }
+                if (cmdArgs.get(i).equals("|")) {
+                    pipeIdx = i;
+                    break;
                 }
             }
 
-            if (outputFile != null) {
-                try {
-                    new File(outputFile).getAbsoluteFile().getParentFile().mkdirs();
-                    if (!appendOutput) {
-                        new java.io.FileOutputStream(outputFile).close();
-                    } else {
-                        new java.io.FileOutputStream(outputFile, true).close();
-                    }
-                } catch (Exception e) {
+            if (pipeIdx != -1) {
+                List<String> cmd1ArgsFull = new ArrayList<>(cmdArgs.subList(0, pipeIdx));
+                List<String> cmd2ArgsFull = new ArrayList<>(cmdArgs.subList(pipeIdx + 1, cmdArgs.size()));
+
+                if (cmd1ArgsFull.isEmpty() || cmd2ArgsFull.isEmpty()) {
+                    continue;
                 }
-            }
-            if (errorFile != null) {
-                try {
-                    new File(errorFile).getAbsoluteFile().getParentFile().mkdirs();
-                    if (!appendError) {
-                        new java.io.FileOutputStream(errorFile).close();
-                    } else {
-                        new java.io.FileOutputStream(errorFile, true).close();
+
+                Redirection red1 = extractRedirections(cmd1ArgsFull);
+                Redirection red2 = extractRedirections(cmd2ArgsFull);
+
+                File exe1 = getExecutable(cmd1ArgsFull.get(0));
+                File exe2 = getExecutable(cmd2ArgsFull.get(0));
+
+                if (exe1 != null && exe2 != null) {
+                    ProcessBuilder pb1 = new ProcessBuilder(cmd1ArgsFull).directory(new File(cwd));
+                    ProcessBuilder pb2 = new ProcessBuilder(cmd2ArgsFull).directory(new File(cwd));
+
+                    // Setup PB1 redirections
+                    if (red1.outputFile != null) {
+                        try {
+                            new File(red1.outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                            if (red1.appendOutput) pb1.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(red1.outputFile)));
+                            else pb1.redirectOutput(new File(red1.outputFile));
+                        } catch (Exception e) {}
                     }
-                } catch (Exception e) {
+                    if (red1.errorFile != null) {
+                        try {
+                            new File(red1.errorFile).getAbsoluteFile().getParentFile().mkdirs();
+                            if (red1.appendError) pb1.redirectError(ProcessBuilder.Redirect.appendTo(new File(red1.errorFile)));
+                            else pb1.redirectError(new File(red1.errorFile));
+                        } catch (Exception e) {}
+                    } else {
+                        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    // Setup PB2 redirections
+                    if (red2.outputFile != null) {
+                        try {
+                            new File(red2.outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                            if (red2.appendOutput) pb2.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(red2.outputFile)));
+                            else pb2.redirectOutput(new File(red2.outputFile));
+                        } catch (Exception e) {}
+                    } else {
+                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    if (red2.errorFile != null) {
+                        try {
+                            new File(red2.errorFile).getAbsoluteFile().getParentFile().mkdirs();
+                            if (red2.appendError) pb2.redirectError(ProcessBuilder.Redirect.appendTo(new File(red2.errorFile)));
+                            else pb2.redirectError(new File(red2.errorFile));
+                        } catch (Exception e) {}
+                    } else {
+                        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    Process p1 = pb1.start();
+                    Process p2 = pb2.start();
+
+                    Thread pipeThread = new Thread(() -> {
+                        try (java.io.InputStream in = p1.getInputStream();
+                             java.io.OutputStream out = p2.getOutputStream()) {
+                            byte[] buffer = new byte[8192];
+                            int n;
+                            while ((n = in.read(buffer)) != -1) {
+                                out.write(buffer, 0, n);
+                                out.flush();
+                            }
+                        } catch (java.io.IOException e) {
+                        }
+                    });
+                    pipeThread.start();
+
+                    if (isBackground) {
+                        int jobId;
+                        if (jobsList.isEmpty()) jobId = 1;
+                        else {
+                            int maxId = 0;
+                            for (Job j : jobsList) if (j.id > maxId) maxId = j.id;
+                            jobId = maxId + 1;
+                        }
+                        jobsList.add(new Job(jobId, p2, input, "Running"));
+                        System.out.println("[" + jobId + "] " + p2.pid());
+                    } else {
+                        p1.waitFor();
+                        p2.waitFor();
+                        try { pipeThread.join(); } catch (InterruptedException e) {}
+                    }
+                } else {
+                    if (exe1 == null) System.out.println(cmd1ArgsFull.get(0) + ": command not found");
+                    else System.out.println(cmd2ArgsFull.get(0) + ": command not found");
                 }
+                continue;
             }
+
+            Redirection redirection = extractRedirections(cmdArgs);
+            String outputFile = redirection.outputFile;
+            boolean appendOutput = redirection.appendOutput;
+            String errorFile = redirection.errorFile;
+            boolean appendError = redirection.appendError;
 
             if (command.equals("exit")) {
                 break;
@@ -361,25 +482,13 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(cmdArgs)
                             .directory(new File(cwd));
 
-                    if (outputFile != null) {
-                        if (appendOutput) {
-                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputFile)));
-                        } else {
-                            pb.redirectOutput(new File(outputFile));
-                        }
-                    } else {
-                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    }
+                    Redirection red = new Redirection();
+                    red.outputFile = outputFile;
+                    red.appendOutput = appendOutput;
+                    red.errorFile = errorFile;
+                    red.appendError = appendError;
 
-                    if (errorFile != null) {
-                        if (appendError) {
-                            pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorFile)));
-                        } else {
-                            pb.redirectError(new File(errorFile));
-                        }
-                    } else {
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    }
+                    setupRedirections(pb, red);
 
                     Process process = pb.start();
 
