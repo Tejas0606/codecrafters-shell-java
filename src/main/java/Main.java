@@ -434,7 +434,27 @@ public class Main {
 
             if (isBuiltin(command)) {
                 if (command.equals("exit")) break;
-                executeBuiltin(command, cmdArgs, System.in, System.out, System.err);
+
+                java.io.PrintStream out = System.out;
+                java.io.PrintStream err = System.err;
+                java.io.FileOutputStream outFos = null;
+                java.io.FileOutputStream errFos = null;
+
+                try {
+                    if (outputFile != null) {
+                        outFos = new java.io.FileOutputStream(outputFile, appendOutput);
+                        out = new java.io.PrintStream(outFos, true);
+                    }
+                    if (errorFile != null) {
+                        errFos = new java.io.FileOutputStream(errorFile, appendError);
+                        err = new java.io.PrintStream(errFos, true);
+                    }
+                    executeBuiltin(command, cmdArgs, System.in, out, err);
+                } catch (Exception e) {
+                } finally {
+                    if (outFos != null) { try { outFos.close(); } catch (Exception e) {} }
+                    if (errFos != null) { try { errFos.close(); } catch (Exception e) {} }
+                }
                 continue;
             }
 
