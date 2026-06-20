@@ -357,7 +357,10 @@ public class Main {
                                 try (java.io.InputStream is = p1.getInputStream()) {
                                     byte[] buf = new byte[8192];
                                     int n;
-                                    while ((n = is.read(buf)) != -1) ps.write(buf, 0, n);
+                                    while ((n = is.read(buf)) != -1) {
+                                        ps.write(buf, 0, n);
+                                        ps.flush();
+                                    }
                                 }
                                 p1.waitFor();
                             }
@@ -384,7 +387,10 @@ public class Main {
                                 try (java.io.OutputStream os = p2.getOutputStream()) {
                                     byte[] buf = new byte[8192];
                                     int n;
-                                    while ((n = pin.read(buf)) != -1) os.write(buf, 0, n);
+                                    while ((n = pin.read(buf)) != -1) {
+                                        os.write(buf, 0, n);
+                                        os.flush();
+                                    }
                                 }
                                 p2.waitFor();
                             }
