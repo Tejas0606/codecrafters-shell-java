@@ -8,6 +8,22 @@ public class Main {
     private static String cwd = System.getProperty("user.dir");
     private static int jobCounter = 1;
 
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+
+        Job(int id, long pid, String command, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
+
+    private static List<Job> jobsList = new ArrayList<>();
+
     private static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
@@ -209,7 +225,14 @@ public class Main {
             }
 
             else if (command.equals("jobs")) {
-                // Empty implementation for now
+                for (Job job : jobsList) {
+                    // Check if process is still alive? Prompt says "You only need to list jobs that
+                    // are still running.
+                    // Detecting when jobs exit will come in later stages."
+                    // So for now, we just list what's in the list.
+                    String statusFormatted = String.format("%-24s", job.status);
+                    System.out.println("[" + job.id + "]+  " + statusFormatted + job.command);
+                }
             }
 
             else if (command.equals("cd")) {
@@ -318,7 +341,9 @@ public class Main {
                     Process process = pb.start();
 
                     if (isBackground) {
-                        System.out.println("[" + jobCounter++ + "] " + process.pid());
+                        int jobId = jobCounter++;
+                        jobsList.add(new Job(jobId, process.pid(), input, "Running"));
+                        System.out.println("[" + jobId + "] " + process.pid());
                     } else {
                         process.waitFor();
                     }
