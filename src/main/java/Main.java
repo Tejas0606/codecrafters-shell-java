@@ -10,13 +10,13 @@ public class Main {
 
     static class Job {
         int id;
-        long pid;
+        Process process;
         String command;
         String status;
 
-        Job(int id, long pid, String command, String status) {
+        Job(int id, Process process, String command, String status) {
             this.id = id;
-            this.pid = pid;
+            this.process = process;
             this.command = command;
             this.status = status;
         }
@@ -226,6 +226,7 @@ public class Main {
 
             else if (command.equals("jobs")) {
                 int numJobs = jobsList.size();
+                List<Job> toRemove = new ArrayList<>();
                 for (int i = 0; i < numJobs; i++) {
                     Job job = jobsList.get(i);
                     char marker = ' ';
@@ -234,9 +235,21 @@ public class Main {
                     } else if (i == numJobs - 2) {
                         marker = '-';
                     }
-                    String statusFormatted = String.format("%-24s", job.status);
-                    System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
+
+                    if (!job.process.isAlive()) {
+                        String cmdDisplay = job.command.trim();
+                        if (cmdDisplay.endsWith("&")) {
+                            cmdDisplay = cmdDisplay.substring(0, cmdDisplay.length() - 1).trim();
+                        }
+                        String statusFormatted = String.format("%-24s", "Done");
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + cmdDisplay);
+                        toRemove.add(job);
+                    } else {
+                        String statusFormatted = String.format("%-24s", job.status);
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
+                    }
                 }
+                jobsList.removeAll(toRemove);
             }
 
             else if (command.equals("cd")) {
@@ -346,7 +359,7 @@ public class Main {
 
                     if (isBackground) {
                         int jobId = jobCounter++;
-                        jobsList.add(new Job(jobId, process.pid(), input, "Running"));
+                        jobsList.add(new Job(jobId, process, input, "Running"));
                         System.out.println("[" + jobId + "] " + process.pid());
                     } else {
                         process.waitFor();
