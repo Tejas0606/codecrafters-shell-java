@@ -197,6 +197,10 @@ public class Main {
                 }
             }
 
+            else if (command.equals("jobs")) {
+                // Empty implementation for now
+            }
+
             else if (command.equals("cd")) {
                 if (cmdArgs.size() < 2) {
                     continue;
@@ -249,7 +253,8 @@ public class Main {
                         || rem.equals("echo")
                         || rem.equals("type")
                         || rem.equals("pwd")
-                        || rem.equals("cd")) {
+                        || rem.equals("cd")
+                        || rem.equals("jobs")) {
 
                     message = rem + " is a shell builtin";
                 } else {
