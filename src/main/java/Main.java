@@ -367,6 +367,23 @@ public class Main {
             String errorFile = redirection.errorFile;
             boolean appendError = redirection.appendError;
 
+            if (outputFile != null) {
+                try {
+                    File file = new File(outputFile).getAbsoluteFile();
+                    if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                    if (!appendOutput) new java.io.FileOutputStream(file).close();
+                    else new java.io.FileOutputStream(file, true).close();
+                } catch (Exception e) {}
+            }
+            if (errorFile != null) {
+                try {
+                    File file = new File(errorFile).getAbsoluteFile();
+                    if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                    if (!appendError) new java.io.FileOutputStream(file).close();
+                    else new java.io.FileOutputStream(file, true).close();
+                } catch (Exception e) {}
+            }
+
             if (command.equals("exit")) {
                 break;
             }
