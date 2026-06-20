@@ -214,7 +214,7 @@ public class Main {
 
     private static void executeBuiltin(String command, List<String> cmdArgs, java.io.InputStream in, java.io.PrintStream out, java.io.PrintStream err) {
         if (command.equals("exit")) {
-            System.exit(0);
+            // Handled in main loop for shell exit; does nothing in pipeline threads (subshell exit)
         } else if (command.equals("pwd")) {
             out.println(cwd);
         } else if (command.equals("jobs")) {
@@ -427,7 +427,9 @@ public class Main {
             }
 
             if (isBuiltin(command)) {
+                if (command.equals("exit")) break;
                 executeBuiltin(command, cmdArgs, System.in, System.out, System.err);
+                continue;
             }
 
             else {
