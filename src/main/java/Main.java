@@ -225,13 +225,17 @@ public class Main {
             }
 
             else if (command.equals("jobs")) {
-                for (Job job : jobsList) {
-                    // Check if process is still alive? Prompt says "You only need to list jobs that
-                    // are still running.
-                    // Detecting when jobs exit will come in later stages."
-                    // So for now, we just list what's in the list.
+                int numJobs = jobsList.size();
+                for (int i = 0; i < numJobs; i++) {
+                    Job job = jobsList.get(i);
+                    char marker = ' ';
+                    if (i == numJobs - 1) {
+                        marker = '+';
+                    } else if (i == numJobs - 2) {
+                        marker = '-';
+                    }
                     String statusFormatted = String.format("%-24s", job.status);
-                    System.out.println("[" + job.id + "]+  " + statusFormatted + job.command);
+                    System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
                 }
             }
 
