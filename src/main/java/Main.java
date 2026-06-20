@@ -320,91 +320,115 @@ public class Main {
             }
 
             if (pipeIdx != -1) {
-                List<String> cmd1ArgsFull = new ArrayList<>(cmdArgs.subList(0, pipeIdx));
-                List<String> cmd2ArgsFull = new ArrayList<>(cmdArgs.subList(pipeIdx + 1, cmdArgs.size()));
-                if (cmd1ArgsFull.isEmpty() || cmd2ArgsFull.isEmpty()) continue;
-
-                Redirection red1 = extractRedirections(cmd1ArgsFull);
-                Redirection red2 = extractRedirections(cmd2ArgsFull);
-
-                boolean b1 = isBuiltin(cmd1ArgsFull.get(0));
-                boolean b2 = isBuiltin(cmd2ArgsFull.get(0));
-                File exe1 = b1 ? null : getExecutable(cmd1ArgsFull.get(0));
-                File exe2 = b2 ? null : getExecutable(cmd2ArgsFull.get(0));
-
-                if ((b1 || exe1 != null) && (b2 || exe2 != null)) {
-                    java.io.PipedOutputStream pout = new java.io.PipedOutputStream();
-                    java.io.PipedInputStream pin = new java.io.PipedInputStream(pout);
-
-                    // Setup p1 and p2 based on type
-                    Thread t1 = new Thread(() -> {
-                        try (java.io.PrintStream ps = new java.io.PrintStream(pout, true)) {
-                            if (b1) {
-                                java.io.PrintStream bos = ps;
-                                if (red1.outputFile != null) {
-                                    try {
-                                        new File(red1.outputFile).getAbsoluteFile().getParentFile().mkdirs();
-                                        bos = new java.io.PrintStream(new java.io.FileOutputStream(red1.outputFile, red1.appendOutput), true);
-                                    } catch (Exception e) {}
-                                }
-                                executeBuiltin(cmd1ArgsFull.get(0), cmd1ArgsFull, System.in, bos, System.err);
-                                if (bos != ps) bos.close();
-                            } else {
-                                ProcessBuilder pb1 = new ProcessBuilder(cmd1ArgsFull).directory(new File(cwd));
-                                setupRedirections(pb1, red1);
-                                if (red1.outputFile == null) pb1.redirectOutput(ProcessBuilder.Redirect.PIPE);
-                                Process p1 = pb1.start();
-                                try (java.io.InputStream is = p1.getInputStream()) {
-                                    byte[] buf = new byte[8192];
-                                    int n;
-                                    while ((n = is.read(buf)) != -1) {
-                                        ps.write(buf, 0, n);
-                                        ps.flush();
-                                    }
-                                }
-                                p1.waitFor();
-                            }
-                        } catch (Exception e) {}
-                    });
-
-                    Thread t2 = new Thread(() -> {
-                        try {
-                            if (b2) {
-                                java.io.PrintStream bos = System.out;
-                                if (red2.outputFile != null) {
-                                    try {
-                                        new File(red2.outputFile).getAbsoluteFile().getParentFile().mkdirs();
-                                        bos = new java.io.PrintStream(new java.io.FileOutputStream(red2.outputFile, red2.appendOutput), true);
-                                    } catch (Exception e) {}
-                                }
-                                executeBuiltin(cmd2ArgsFull.get(0), cmd2ArgsFull, pin, bos, System.err);
-                                if (bos != System.out) bos.close();
-                            } else {
-                                ProcessBuilder pb2 = new ProcessBuilder(cmd2ArgsFull).directory(new File(cwd));
-                                setupRedirections(pb2, red2);
-                                pb2.redirectInput(ProcessBuilder.Redirect.PIPE);
-                                Process p2 = pb2.start();
-                                try (java.io.OutputStream os = p2.getOutputStream()) {
-                                    byte[] buf = new byte[8192];
-                                    int n;
-                                    while ((n = pin.read(buf)) != -1) {
-                                        os.write(buf, 0, n);
-                                        os.flush();
-                                    }
-                                }
-                                p2.waitFor();
-                            }
-                        } catch (Exception e) {}
-                    });
-
-                    t1.start();
-                    t2.start();
-                    if (!isBackground) {
-                        try { t1.join(); t2.join(); } catch (Exception e) {}
+                List<List<String>> stages = new ArrayList<>();
+                List<String> currentStageArgs = new ArrayList<>();
+                for (String arg : cmdArgs) {
+                    if (arg.equals("|")) {
+                        stages.add(currentStageArgs);
+                        currentStageArgs = new ArrayList<>();
+                    } else {
+                        currentStageArgs.add(arg);
                     }
-                } else {
-                    if (!b1 && exe1 == null) System.out.println(cmd1ArgsFull.get(0) + ": command not found");
-                    else if (!b2 && exe2 == null) System.out.println(cmd2ArgsFull.get(0) + ": command not found");
+                }
+                stages.add(currentStageArgs);
+
+                int nStages = stages.size();
+                java.io.InputStream lastIn = System.in;
+                List<Thread> stageThreads = new ArrayList<>();
+
+                for (int i = 0; i < nStages; i++) {
+                    final int stageIdx = i;
+                    final List<String> stageArgsFull = new ArrayList<>(stages.get(i));
+                    final Redirection red = extractRedirections(stageArgsFull);
+                    final boolean isBuiltinCmd = stageArgsFull.size() > 0 && isBuiltin(stageArgsFull.get(0));
+                    final String cmdName = stageArgsFull.size() > 0 ? stageArgsFull.get(0) : "";
+                    final File exe = isBuiltinCmd ? null : getExecutable(cmdName);
+
+                    if (stageArgsFull.isEmpty() || (!isBuiltinCmd && exe == null)) {
+                        if (!stageArgsFull.isEmpty()) System.out.println(cmdName + ": command not found");
+                        break;
+                    }
+
+                    final java.io.InputStream stageIn = lastIn;
+                    java.io.PipedOutputStream stageOutPout = null;
+                    java.io.InputStream nextLastIn = null;
+
+                    if (i < nStages - 1) {
+                        stageOutPout = new java.io.PipedOutputStream();
+                        nextLastIn = new java.io.PipedInputStream(stageOutPout);
+                    }
+                    final java.io.PipedOutputStream finalStageOutPout = stageOutPout;
+
+                    Thread stageThread = new Thread(() -> {
+                        try {
+                            java.io.PrintStream targetOut;
+                            boolean closeTargetOut = false;
+                            
+                            if (finalStageOutPout != null) {
+                                // Pipe to next stage
+                                targetOut = new java.io.PrintStream(finalStageOutPout, true);
+                                closeTargetOut = true;
+                                // But if redirection is present, it overrides the pipe
+                                if (red.outputFile != null) {
+                                    try {
+                                        new File(red.outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                                        java.io.PrintStream redOut = new java.io.PrintStream(new java.io.FileOutputStream(red.outputFile, red.appendOutput), true);
+                                        targetOut = redOut;
+                                        closeTargetOut = true;
+                                    } catch (Exception e) {}
+                                }
+                            } else {
+                                // Final stage, use shell stdout or redirected file
+                                targetOut = System.out;
+                                if (red.outputFile != null) {
+                                    try {
+                                        new File(red.outputFile).getAbsoluteFile().getParentFile().mkdirs();
+                                        targetOut = new java.io.PrintStream(new java.io.FileOutputStream(red.outputFile, red.appendOutput), true);
+                                        closeTargetOut = true;
+                                    } catch (Exception e) {}
+                                }
+                            }
+
+                            if (isBuiltinCmd) {
+                                executeBuiltin(cmdName, stageArgsFull, stageIn, targetOut, System.err);
+                            } else {
+                                ProcessBuilder pb = new ProcessBuilder(stageArgsFull).directory(new File(cwd));
+                                setupRedirections(pb, red);
+                                if (stageIn != System.in) pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+                                if (targetOut != System.out || red.outputFile != null) pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+
+                                Process p = pb.start();
+                                // Handle stdin from prev stage
+                                if (stageIn != System.in) {
+                                    new Thread(() -> {
+                                        try (java.io.OutputStream os = p.getOutputStream()) {
+                                            byte[] buf = new byte[8192];
+                                            int n;
+                                            while ((n = stageIn.read(buf)) != -1) { os.write(buf, 0, n); os.flush(); }
+                                        } catch (Exception e) {}
+                                    }).start();
+                                }
+                                // Handle stdout to next stage / file
+                                if (pb.redirectOutput() == ProcessBuilder.Redirect.PIPE) {
+                                    try (java.io.InputStream is = p.getInputStream()) {
+                                        byte[] buf = new byte[8192];
+                                        int n;
+                                        while ((n = is.read(buf)) != -1) { targetOut.write(buf, 0, n); targetOut.flush(); }
+                                    } catch (Exception e) {}
+                                }
+                                p.waitFor();
+                            }
+                            if (closeTargetOut) targetOut.close();
+                            if (stageIn != System.in) stageIn.close();
+                        } catch (Exception e) {}
+                    });
+                    stageThreads.add(stageThread);
+                    stageThread.start();
+                    lastIn = nextLastIn;
+                }
+
+                if (!isBackground) {
+                    for (Thread t : stageThreads) try { t.join(); } catch (Exception e) {}
                 }
                 continue;
             }
