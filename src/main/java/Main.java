@@ -6,7 +6,6 @@ import java.util.Scanner;
 public class Main {
 
     private static String cwd = System.getProperty("user.dir");
-    private static int jobCounter = 1;
 
     static class Job {
         int id;
@@ -385,7 +384,18 @@ public class Main {
                     Process process = pb.start();
 
                     if (isBackground) {
-                        int jobId = jobCounter++;
+                        int jobId;
+                        if (jobsList.isEmpty()) {
+                            jobId = 1;
+                        } else {
+                            int maxId = 0;
+                            for (Job j : jobsList) {
+                                if (j.id > maxId) {
+                                    maxId = j.id;
+                                }
+                            }
+                            jobId = maxId + 1;
+                        }
                         jobsList.add(new Job(jobId, process, input, "Running"));
                         System.out.println("[" + jobId + "] " + process.pid());
                     } else {
