@@ -6,6 +6,7 @@ import java.util.Scanner;
 public class Main {
 
     private static String cwd = System.getProperty("user.dir");
+    private static int jobCounter = 1;
 
     private static List<String> parseArguments(String input) {
         List<String> args = new ArrayList<>();
@@ -110,6 +111,16 @@ public class Main {
 
             String input = scanner.nextLine();
             List<String> cmdArgs = parseArguments(input);
+
+            if (cmdArgs.isEmpty()) {
+                continue;
+            }
+
+            boolean isBackground = false;
+            if (cmdArgs.get(cmdArgs.size() - 1).equals("&")) {
+                isBackground = true;
+                cmdArgs.remove(cmdArgs.size() - 1);
+            }
 
             if (cmdArgs.isEmpty()) {
                 continue;
@@ -305,7 +316,12 @@ public class Main {
                     }
 
                     Process process = pb.start();
-                    process.waitFor();
+
+                    if (isBackground) {
+                        System.out.println("[" + jobCounter++ + "] " + process.pid());
+                    } else {
+                        process.waitFor();
+                    }
                 } else {
                     System.out.println(command + ": command not found");
                 }
